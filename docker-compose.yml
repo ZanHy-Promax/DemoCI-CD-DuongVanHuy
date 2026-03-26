@@ -1,0 +1,33 @@
+version: '3.9'
+
+services:
+  nexus-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: production
+    container_name: nexus-os
+    image: nexus-os:2.1.0
+    ports:
+      - "3001:3001"
+    environment:
+      - NODE_ENV=production
+      - PORT=3001
+      - DOCKER=true
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3001/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - nexus-network
+    labels:
+      - "com.nexus.description=NexusOS Docker Control Center"
+      - "com.nexus.version=2.1.0"
+
+networks:
+  nexus-network:
+    driver: bridge
+    name: nexus-network

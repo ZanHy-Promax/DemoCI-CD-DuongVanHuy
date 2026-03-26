@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NexusOS · Docker Control Center</title>
+  <meta name="description" content="NexusOS — A futuristic Docker container management dashboard with real-time monitoring, container orchestration, and live system metrics." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⬡</text></svg>" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+
+<!-- ─── PARTICLE CANVAS ─── -->
+<canvas id="particle-canvas"></canvas>
+
+<!-- ─── LOADING SCREEN ─── -->
+<div id="loading-screen">
+  <div class="loader-content">
+    <div class="loader-logo">
+      <svg width="64" height="64" viewBox="0 0 64 64" fill="none">
+        <polygon points="32,4 60,18 60,46 32,60 4,46 4,18" stroke="url(#hexGrad)" stroke-width="2" fill="none"/>
+        <polygon points="32,14 50,24 50,40 32,50 14,40 14,24" stroke="url(#hexGrad)" stroke-width="1.5" fill="none" opacity="0.5"/>
+        <circle cx="32" cy="32" r="8" fill="url(#hexGrad)"/>
+        <defs>
+          <linearGradient id="hexGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#00d4ff"/>
+            <stop offset="100%" stop-color="#7b2fff"/>
+          </linearGradient>
+        </defs>
+      </svg>
+    </div>
+    <h1 class="loader-title">NEXUS<span>OS</span></h1>
+    <div class="loader-bar-wrap"><div class="loader-bar" id="loader-bar"></div></div>
+    <p class="loader-status" id="loader-status">Initializing Docker runtime...</p>
+  </div>
+</div>
+
+<!-- ─── APP SHELL ─── -->
+<div id="app" class="hidden">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo-mark">
+        <svg width="36" height="36" viewBox="0 0 64 64" fill="none">
+          <polygon points="32,4 60,18 60,46 32,60 4,46 4,18" stroke="url(#sideGrad)" stroke-width="2" fill="none"/>
+          <circle cx="32" cy="32" r="8" fill="url(#sideGrad)"/>
+          <defs>
+            <linearGradient id="sideGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#00d4ff"/>
+              <stop offset="100%" stop-color="#7b2fff"/>
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
+      <div>
+        <div class="logo-text">NEXUS<span>OS</span></div>
+        <div class="logo-sub">Docker Control Center</div>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <button class="nav-btn active" data-page="dashboard" id="nav-dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        <span>Dashboard</span>
+      </button>
+      <button class="nav-btn" data-page="containers" id="nav-containers">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+        <span>Containers</span>
+        <span class="nav-badge" id="running-badge">0</span>
+      </button>
+      <button class="nav-btn" data-page="logs" id="nav-logs">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+        <span>Logs</span>
+        <span class="nav-badge live">LIVE</span>
+      </button>
+      <button class="nav-btn" data-page="terminal" id="nav-terminal">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        <span>Terminal</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="docker-status">
+        <div class="status-dot pulse"></div>
+        <div>
+          <div class="status-label">Docker Engine</div>
+          <div class="status-version" id="docker-version">v24.0.5</div>
+        </div>
+      </div>
+      <div class="sys-time" id="sys-time"></div>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="main-content">
+
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="breadcrumb" id="breadcrumb">/ dashboard</div>
+      </div>
+      <div class="topbar-right">
+        <div class="alert-btn" id="alert-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="18" height="18"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span class="alert-count" id="alert-count">0</span>
+        </div>
+        <div class="env-tag">
+          <span class="env-dot"></span>
+          PRODUCTION
+        </div>
+        <div class="refresh-btn" id="refresh-btn" title="Refresh data">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3"/></svg>
+        </div>
+      </div>
+    </header>
+
+    <!-- ════════════════════ DASHBOARD PAGE ════════════════════ -->
+    <section class="page active" id="page-dashboard">
+
+      <!-- STAT CARDS -->
+      <div class="stat-grid">
+        <div class="stat-card" id="stat-containers">
+          <div class="stat-icon cyan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></div>
+          <div class="stat-info">
+            <div class="stat-label">Containers</div>
+            <div class="stat-value" id="stat-containers-val">—</div>
+            <div class="stat-sub"><span class="text-green" id="stat-running">0</span> running · <span class="text-red" id="stat-stopped">0</span> stopped</div>
+          </div>
+          <div class="stat-sparkline"><canvas id="spark-containers" width="80" height="36"></canvas></div>
+        </div>
+
+        <div class="stat-card" id="stat-cpu">
+          <div class="stat-icon purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="2" x2="9" y2="4"/><line x1="15" y1="2" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="22"/><line x1="15" y1="20" x2="15" y2="22"/><line x1="2" y1="9" x2="4" y2="9"/><line x1="2" y1="15" x2="4" y2="15"/><line x1="20" y1="9" x2="22" y2="9"/><line x1="20" y1="15" x2="22" y2="15"/></svg></div>
+          <div class="stat-info">
+            <div class="stat-label">CPU Usage</div>
+            <div class="stat-value" id="stat-cpu-val">—</div>
+            <div class="stat-sub" id="stat-cpu-model">8 cores · Intel Xeon</div>
+          </div>
+          <div class="stat-sparkline"><canvas id="spark-cpu" width="80" height="36"></canvas></div>
+        </div>
+
+        <div class="stat-card" id="stat-memory">
+          <div class="stat-icon blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4m0 2a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z"/><path d="M8 8v8"/><path d="M12 8v8"/><path d="M16 8v8"/><path d="M4 14m0 2a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z"/></svg></div>
+          <div class="stat-info">
+            <div class="stat-label">Memory</div>
+            <div class="stat-value" id="stat-mem-val">—</div>
+            <div class="stat-sub" id="stat-mem-sub">of 16 GB total</div>
+          </div>
+          <div class="stat-sparkline"><canvas id="spark-mem" width="80" height="36"></canvas></div>
+        </div>
+
+        <div class="stat-card" id="stat-net">
+          <div class="stat-icon green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg></div>
+          <div class="stat-info">
+            <div class="stat-label">Network I/O</div>
+            <div class="stat-value" id="stat-net-val">—</div>
+            <div class="stat-sub" id="stat-net-sub">↑ TX / ↓ RX</div>
+          </div>
+          <div class="stat-sparkline"><canvas id="spark-net" width="80" height="36"></canvas></div>
+        </div>
+      </div>
+
+      <!-- MAIN ROW -->
+      <div class="dashboard-row">
+        <!-- CPU GAUGE CARD -->
+        <div class="card gauge-card">
+          <div class="card-header">
+            <h2>CPU Utilization</h2>
+            <span class="card-tag">Real-time</span>
+          </div>
+          <div class="gauge-wrap">
+            <canvas id="cpu-gauge" width="220" height="220"></canvas>
+            <div class="gauge-center">
+              <div class="gauge-percent" id="gauge-cpu-val">0%</div>
+              <div class="gauge-label">USAGE</div>
+            </div>
+          </div>
+          <div class="gauge-bars">
+            <div class="mini-bar-row"><span>User</span><div class="mini-bar"><div class="mini-bar-fill cyan" id="cpu-user" style="width:0%"></div></div><span id="cpu-user-val">0%</span></div>
+            <div class="mini-bar-row"><span>System</span><div class="mini-bar"><div class="mini-bar-fill purple" id="cpu-sys" style="width:0%"></div></div><span id="cpu-sys-val">0%</span></div>
+            <div class="mini-bar-row"><span>I/O Wait</span><div class="mini-bar"><div class="mini-bar-fill blue" id="cpu-io" style="width:0%"></div></div><span id="cpu-io-val">0%</span></div>
+          </div>
+        </div>
+
+        <!-- MEMORY DONUT -->
+        <div class="card donut-card">
+          <div class="card-header">
+            <h2>Memory Pool</h2>
+            <span class="card-tag">Allocated</span>
+          </div>
+          <div class="donut-wrap">
+            <canvas id="mem-donut" width="220" height="220"></canvas>
+            <div class="donut-center">
+              <div class="donut-val" id="donut-mem-val">0 GB</div>
+              <div class="donut-label">USED</div>
+            </div>
+          </div>
+          <div class="legend-row">
+            <div class="legend-item"><span class="ldot cyan"></span>Containers</div>
+            <div class="legend-item"><span class="ldot purple"></span>System</div>
+            <div class="legend-item"><span class="ldot blue"></span>Cache</div>
+            <div class="legend-item"><span class="ldot dark"></span>Free</div>
+          </div>
+        </div>
+
+        <!-- NETWORK CHART -->
+        <div class="card net-card">
+          <div class="card-header">
+            <h2>Network Traffic</h2>
+            <span class="card-tag live-tag">● LIVE</span>
+          </div>
+          <canvas id="net-chart" height="200"></canvas>
+          <div class="net-stats">
+            <div class="net-stat"><div class="ns-val cyan" id="net-rx">— Mbps</div><div class="ns-label">↓ Receive</div></div>
+            <div class="net-stat"><div class="ns-val purple" id="net-tx">— Mbps</div><div class="ns-label">↑ Transmit</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CONTAINER QUICK VIEW -->
+      <div class="card">
+        <div class="card-header">
+          <h2>Container Fleet</h2>
+          <button class="btn-sm" onclick="switchPage('containers')">View All →</button>
+        </div>
+        <div class="container-quick-list" id="container-quick-list">
+          <div class="loading-placeholder">Loading containers...</div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ════════════════════ CONTAINERS PAGE ════════════════════ -->
+    <section class="page" id="page-containers">
+
+      <div class="page-toolbar">
+        <div class="search-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="container-search" placeholder="Search containers..." />
+        </div>
+        <div class="filter-chips">
+          <button class="chip active" data-filter="all">All</button>
+          <button class="chip" data-filter="running">Running</button>
+          <button class="chip" data-filter="stopped">Stopped</button>
+          <button class="chip" data-filter="paused">Paused</button>
+        </div>
+      </div>
+
+      <div class="containers-grid" id="containers-grid">
+        <div class="loading-placeholder">Loading containers...</div>
+      </div>
+    </section>
+
+    <!-- ════════════════════ LOGS PAGE ════════════════════ -->
+    <section class="page" id="page-logs">
+      <div class="page-toolbar">
+        <div class="log-filters">
+          <button class="chip active" data-level="ALL">All</button>
+          <button class="chip info" data-level="INFO">INFO</button>
+          <button class="chip warn" data-level="WARN">WARN</button>
+          <button class="chip error" data-level="ERROR">ERROR</button>
+        </div>
+        <div class="log-controls">
+          <label class="toggle-label">
+            <input type="checkbox" id="log-autoscroll" checked />
+            <span>Auto-scroll</span>
+          </label>
+          <button class="btn-sm" id="clear-logs-btn">Clear</button>
+        </div>
+      </div>
+      <div class="log-terminal" id="log-terminal">
+        <div class="log-welcome">
+          <span class="text-cyan">nexus@docker</span><span class="text-dim">:</span><span class="text-blue">~</span><span class="text-dim">$</span> tail -f /var/log/nexus/system.log
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════════════════ TERMINAL PAGE ════════════════════ -->
+    <section class="page" id="page-terminal">
+      <div class="terminal-header">
+        <div class="terminal-dots">
+          <span class="tdot red"></span>
+          <span class="tdot yellow"></span>
+          <span class="tdot green"></span>
+        </div>
+        <div class="terminal-title">nexus@docker-host: ~</div>
+      </div>
+      <div class="terminal-body" id="terminal-body">
+        <div class="term-line"><span class="t-prompt">nexus@docker</span>:<span class="t-path">~</span>$ <span class="t-cmd">docker ps --format "table {{.Names}}\t{{.Image}}\t{{.Status}}"</span></div>
+      </div>
+      <div class="terminal-input-row">
+        <span class="t-prompt">nexus@docker</span>:<span class="t-path">~</span>$&nbsp;
+        <input type="text" id="terminal-input" placeholder="Type a command..." autocomplete="off" spellcheck="false" />
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- TOAST -->
+<div id="toast-container"></div>
+
+<!-- MODAL -->
+<div id="modal-overlay" class="modal-overlay hidden">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modal-title">Container Details</h3>
+      <button class="modal-close" id="modal-close">✕</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
